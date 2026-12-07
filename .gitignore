@@ -1,0 +1,41 @@
+# Python virtual environments
+.venv/
+.venv-1/
+venv/
+env/
+**/.venv/
+**/.venv-1/
+**/venv/
+**/env/
+
+# Python cache
+__pycache__/
+**/__pycache__/
+*.py[cod]
+
+# Java build files
+target/
+**/target/
+
+# IDE & tool files
+.idea/
+.vscode/
+.tools/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Logs
+*.log
+
+# Machine learning generated files & heavy artifacts
+*.pkl
+*.joblib
+*.h5
+*.pt
+*.onnx
+
+# OS files
+.DS_Store
+Thumbs.db

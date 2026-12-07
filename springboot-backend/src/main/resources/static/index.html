@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EduNexus — Explainable Student Risk Prediction</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f4f6f9; margin: 0; padding: 24px; color: #1f2937; }
+    .container { max-width: 980px; margin: auto; display: grid; gap: 20px; }
+    .card { background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.07); }
+    h1, h2, h3 { margin-top: 0; color: #1e3a8a; }
+    .subtitle { color: #64748b; font-size: 0.9rem; margin-top: -10px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+    label { font-size: 0.82rem; font-weight: 600; display: block; margin-bottom: 4px; color: #334155; }
+    input, select, textarea { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 0.92rem; }
+    button { margin-top: 14px; padding: 10px 18px; background: #2563eb; color: #fff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    .btn-secondary { background: #475569; margin-left: 8px; }
+    .btn-secondary:hover { background: #334155; }
+    .result { margin-top: 16px; padding: 14px; border-radius: 8px; display: none; }
+    .high { background: #fee2e2; border: 1px solid #ef4444; color: #991b1b; }
+    .safe { background: #dcfce7; border: 1px solid #22c55e; color: #166534; }
+    .explain-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+    @media (max-width: 780px) { .explain-grid { grid-template-columns: 1fr; } }
+    .panel { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; }
+    .panel h3 { font-size: 0.98rem; margin-bottom: 10px; }
+    .shap-row { margin-bottom: 8px; font-size: 0.85rem; }
+    .shap-bar-wrap { background: #e2e8f0; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 3px; }
+    .shap-bar-up { background: #ef4444; height: 100%; }
+    .shap-bar-down { background: #22c55e; height: 100%; }
+    .cf-item { background: #fff; border-left: 4px solid #2563eb; padding: 10px 12px; border-radius: 6px; margin-bottom: 8px; font-size: 0.88rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .ai-box { margin-top: 12px; padding: 12px; background: #eff6ff; border-left: 4px solid #2563eb; border-radius: 6px; display: none; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.88rem; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 9px 8px; text-align: left; }
+    th { background: #f8fafc; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; flex-wrap: wrap; gap: 10px; }
+    .toolbar select { width: auto; }
+    .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .metric-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; text-align: center; }
+    .metric-val { font-size: 1.2rem; font-weight: 700; color: #1e3a8a; }
+    .metric-lbl { font-size: 0.78rem; color: #64748b; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .pill-high { background: #fee2e2; color: #991b1b; }
+    .pill-safe { background: #dcfce7; color: #166534; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>EduNexus — Explainable Student Risk Prediction</h1>
+      <p class="subtitle">Random Forest + SHAP Attributions (Lundberg &amp; Lee, 2017) + Counterfactual What-If Advice (Wachter et al., 2017) + Cohort Features (Lakkaraju et al., 2015)</p>
+      <div class="grid">
+        <div><label>Student Name</label><input id="studentName" value="Pawan Kumar Thakur" /></div>
+        <div><label>Roll Number</label><input id="rollNumber" value="23BCS13657" /></div>
+        <div><label>Attendance (%)</label><input id="attendance" type="number" step="0.1" value="58" /></div>
+        <div><label>Internal Marks (/50)</label><input id="marks" type="number" step="0.1" value="19" /></div>
+        <div><label>Assignment Completion (%)</label><input id="assignments" type="number" step="0.1" value="45" /></div>
+        <div><label>Tardiness Rate (%)</label><input id="tardiness" type="number" step="0.1" value="18" /></div>
+        <div><label>Current GPA (0-4.0)</label><input id="gpaCurrent" type="number" step="0.01" value="1.9" /></div>
+        <div><label>Previous GPA (0-4.0)</label><input id="gpaPrevious" type="number" step="0.01" value="2.2" /></div>
+        <div><label>Suspensions (#)</label><input id="suspensions" type="number" min="0" max="5" value="1" /></div>
+        <div><label>Unexpected Transfers (#)</label><input id="transfers" type="number" min="0" max="3" value="0" /></div>
+        <div>
+          <label>Ever Retained?</label>
+          <select id="retained"><option value="0" selected>No (0)</option><option value="1">Yes (1)</option></select>
+        </div>
+      </div>
+      <button onclick="evaluateStudent()">Predict Risk &amp; Explain</button>
+
+      <div id="resultBox" class="result"></div>
+
+      <div id="explanationArea" class="explain-grid" style="display:none;">
+        <div class="panel">
+          <h3>Why Flagged? (SHAP Feature Contributions)</h3>
+          <div id="shapMeta" style="font-size:0.8rem; color:#64748b; margin-bottom:8px;"></div>
+          <div id="shapList"></div>
+        </div>
+        <div class="panel">
+          <h3>What-If Advice (Counterfactual Explanations)</h3>
+          <div id="cfList"></div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <h3 style="margin:0;">Ranked Student Risk Roster</h3>
+        <div>
+          <label style="display:inline; margin-right:6px;">Filter Top-K%:</label>
+          <select id="topKFilter" onchange="loadRecords()">
+            <option value="100">All Students</option>
+            <option value="10">Top 10% Highest Risk</option>
+            <option value="20">Top 20% Highest Risk</option>
+            <option value="50">Top 50% Highest Risk</option>
+          </select>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Name</th><th>Roll No</th><th>Attendance</th><th>Marks</th><th>GPA</th><th>Risk Level</th><th>Probability</th><th>Top What-If</th></tr>
+        </thead>
+        <tbody id="recordsBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Model Evaluation &amp; Educator Metrics (Lakkaraju et al., 2015)</h2>
+      <p class="subtitle">Disjoint cohort evaluation (Train: Cohort 2024, Test: Cohort 2025)</p>
+      <div id="evalMetrics" class="metrics-row"></div>
+      <div class="explain-grid">
+        <div class="panel">
+          <h3>Precision &amp; Recall @ Top-K%</h3>
+          <div id="topKTable"></div>
+        </div>
+        <div class="panel">
+          <h3>Detected Mistake Patterns</h3>
+          <div id="mistakeList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>AI Doubt-Solving Assistant (Spring Boot + Gemini API)</h2>
+      <textarea id="doubtInput" rows="2" placeholder="Ask an academic doubt (e.g., What is overfitting in Random Forest?)"></textarea>
+      <button onclick="askDoubt()">Ask AI Assistant</button>
+      <div id="doubtAnswer" class="ai-box"></div>
+    </div>
+  </div>
+
+  <script>
+    function renderExplanation(data) {
+      const area = document.getElementById("explanationArea");
+      const shapList = document.getElementById("shapList");
+      const shapMeta = document.getElementById("shapMeta");
+      const cfList = document.getElementById("cfList");
+
+      if (!data.shapExplanation) {
+        area.style.display = "none";
+        return;
+      }
+      area.style.display = "grid";
+      const shap = data.shapExplanation;
+      shapMeta.innerText = `Base risk: ${(shap.base_value * 100).toFixed(1)}% -> Predicted: ${(shap.predicted_probability * 100).toFixed(1)}%`;
+
+      const maxAbs = Math.max(...shap.contributions.map(c => Math.abs(c.impact_pct)), 1);
+      shapList.innerHTML = shap.contributions.slice(0, 6).map(c => {
+        const width = Math.min(100, Math.round((Math.abs(c.impact_pct) / maxAbs) * 100));
+        const barCls = c.direction === "UP" ? "shap-bar-up" : "shap-bar-down";
+        return `
+          <div class="shap-row">
+            <div>${c.summary}</div>
+            <div class="shap-bar-wrap"><div class="${barCls}" style="width:${width}%"></div></div>
+          </div>
+        `;
+      }).join("");
+
+      const cfs = data.counterfactuals || [];
+      if (cfs.length === 0) {
+        cfList.innerHTML = `<div class="cf-item">${data.riskLevel.startsWith("SAFE") ? "No risk flag present. Student is currently on track." : "Combined improvements across attendance, marks, and assignments are recommended."}</div>`;
+      } else {
+        cfList.innerHTML = cfs.map(cf => `
+          <div class="cf-item">
+            <strong>Option:</strong> ${cf.message}
+            <div style="font-size:0.78rem; color:#64748b; margin-top:4px;">MAD Distance: ${cf.distance_mad}</div>
+          </div>
+        `).join("");
+      }
+    }
+
+    async function evaluateStudent() {
+      const payload = {
+        studentName: document.getElementById("studentName").value,
+        rollNumber: document.getElementById("rollNumber").value,
+        attendancePercentage: parseFloat(document.getElementById("attendance").value),
+        internalMarks: parseFloat(document.getElementById("marks").value),
+        assignmentCompletion: parseFloat(document.getElementById("assignments").value),
+        tardinessRate: parseFloat(document.getElementById("tardiness").value),
+        gpaCurrent: parseFloat(document.getElementById("gpaCurrent").value),
+        gpaPrevious: parseFloat(document.getElementById("gpaPrevious").value),
+        suspensionsCount: parseInt(document.getElementById("suspensions").value, 10),
+        unexpectedTransfers: parseInt(document.getElementById("transfers").value, 10),
+        everRetained: parseInt(document.getElementById("retained").value, 10)
+      };
+      const res = await fetch("/api/students/evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      const box = document.getElementById("resultBox");
+      box.style.display = "block";
+      box.className = "result " + (data.riskLevel.startsWith("HIGH_RISK") ? "high" : "safe");
+      box.innerHTML = `<strong>${data.riskLevel}</strong> (${(data.riskProbability * 100).toFixed(1)}%) — ${data.aiAdvice}`;
+      renderExplanation(data);
+      loadRecords();
+    }
+
+    async function askDoubt() {
+      const question = document.getElementById("doubtInput").value;
+      const res = await fetch("/api/doubts/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question })
+      });
+      const data = await res.json();
+      const ans = document.getElementById("doubtAnswer");
+      ans.style.display = "block";
+      ans.innerText = data.answer;
+    }
+
+    async function loadRecords() {
+      const pct = document.getElementById("topKFilter").value;
+      const url = pct === "100" ? "/api/students" : `/api/students/top-risk?percent=${pct}`;
+      const res = await fetch(url);
+      const list = await res.json();
+      document.getElementById("recordsBody").innerHTML = list.map(s => `
+        <tr>
+          <td>${s.studentName}</td>
+          <td>${s.rollNumber}</td>
+          <td>${s.attendancePercentage}%</td>
+          <td>${s.internalMarks}/50</td>
+          <td>${s.gpaCurrent ? s.gpaCurrent.toFixed(2) : "-"}</td>
+          <td><span class="pill ${s.riskLevel.startsWith("HIGH_RISK") ? "pill-high" : "pill-safe"}">${s.riskLevel}</span></td>
+          <td>${(s.riskProbability * 100).toFixed(1)}%</td>
+          <td style="font-size:0.8rem;">${s.aiAdvice || ""}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function loadEvaluation() {
+      try {
+        const res = await fetch("/api/model/evaluation");
+        const ev = await res.json();
+        if (ev.error) {
+          document.getElementById("evalMetrics").innerHTML = `<div style="color:#64748b;">${ev.error}</div>`;
+          return;
+        }
+        const m = ev.traditional_metrics;
+        document.getElementById("evalMetrics").innerHTML = `
+          <div class="metric-box"><div class="metric-val">${m.auc_roc}</div><div class="metric-lbl">Cohort AUC-ROC</div></div>
+          <div class="metric-box"><div class="metric-val">${(m.accuracy * 100).toFixed(1)}%</div><div class="metric-lbl">Accuracy</div></div>
+          <div class="metric-box"><div class="metric-val">${ev.empirical_risk_monotonic ? "Yes" : "No"}</div><div class="metric-lbl">Monotonic Risk Curve</div></div>
+          <div class="metric-box"><div class="metric-val">${(m.base_at_risk_rate * 100).toFixed(1)}%</div><div class="metric-lbl">Base At-Risk Rate</div></div>
+        `;
+        document.getElementById("topKTable").innerHTML = `
+          <table>
+            <thead><tr><th>Top K%</th><th>Precision@K</th><th>Recall@K</th></tr></thead>
+            <tbody>
+              ${(ev.top_k_metrics || []).map(k => `<tr><td>${k.k_percent}%</td><td>${(k.precision_at_k * 100).toFixed(1)}%</td><td>${(k.recall_at_k * 100).toFixed(1)}%</td></tr>`).join("")}
+            </tbody>
+          </table>
+        `;
+        document.getElementById("mistakeList").innerHTML = (ev.mistake_patterns || []).map(p => `
+          <div class="cf-item">
+            <div>${p.pattern}</div>
+            <div style="font-size:0.78rem; color:#64748b;">Mistake rate: ${(p.mistake_rate * 100).toFixed(1)}% (n=${p.support})</div>
+          </div>
+        `).join("");
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    loadRecords();
+    loadEvaluation();
+  </script>
+</body>
+</html>
